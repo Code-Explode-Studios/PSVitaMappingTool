@@ -1,0 +1,33 @@
+name: Delete stored Actions artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  delete-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete repository Actions artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Finding stored Actions artifacts in $GH_REPO..."
+          mapfile -t artifact_ids < <(
+            gh api --paginate               "repos/$GH_REPO/actions/artifacts?per_page=100"               --jq '.artifacts[].id'
+          )
+
+          echo "Found ${#artifact_ids[@]} artifacts."
+          for id in "${artifact_ids[@]}"; do
+            gh api --method DELETE "repos/$GH_REPO/actions/artifacts/$id"
+            echo "Deleted artifact ID $id"
+          done
+
+          echo "Deleted ${#artifact_ids[@]} stored Actions artifacts."
+          echo "Committed repository files, including build folders, were not modified."
